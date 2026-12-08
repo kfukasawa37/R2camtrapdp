@@ -163,6 +163,19 @@ NULL
   grepl("emscripten", R.version$platform, fixed = TRUE)
 }
 
+#' Stop with a clear message when a feature needs Python (not under webR)
+#' @param what Name of the calling function, for the message.
+#' @keywords internal
+.ctdp_stop_if_webr <- function(what) {
+  if (.ctdp_is_webr()) {
+    stop(sprintf(paste0("%s needs Python 'frictionless', which is not available under webR ",
+                        "(R in the browser). Use validate() for the R-side checks, or run ",
+                        "the Frictionless validation with R2camtrapdp in a desktop R session."), what),
+         call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 #' Download a URL as UTF-8 text
 #'
 #' Uses `httr` in regular R. In webR, `httr`/`curl` cannot reach the network,

@@ -144,6 +144,7 @@ NULL
 #' @export
 ctdp_validate_frictionless <- function(directory, python = "python", script = NULL,
                                        patch_profile = TRUE, summarize = TRUE) {
+  .ctdp_stop_if_webr("ctdp_validate_frictionless()")
   if (!dir.exists(directory)) stop("Directory not found: ", directory, call. = FALSE)
   dp_json <- file.path(directory, "datapackage.json")
   if (!file.exists(dp_json)) {

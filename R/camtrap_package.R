@@ -735,7 +735,12 @@ R6_CamtrapDP <- R6::R6Class("CamtrapDP",
       }
       # Optional deep JSON Schema validation of the serialized descriptor.
       if (!is.null(jsonschema)) {
-        if (!requireNamespace("jsonvalidate", quietly = TRUE)) {
+        if (.ctdp_is_webr()) {
+          # jsonvalidate needs V8, which crashes the webR worker.
+          add("jsonschema", "jsonschema",
+              "JSON Schema validation ('jsonschema=') is not available under webR (it needs the V8 engine); skipped.",
+              severity = "warning")
+        } else if (!requireNamespace("jsonvalidate", quietly = TRUE)) {
           add("jsonschema", "jsonschema",
               "Package 'jsonvalidate' is required for 'jsonschema=' validation; install it with install.packages('jsonvalidate').",
               severity = "warning")
@@ -882,6 +887,7 @@ R6_CamtrapDP <- R6::R6Class("CamtrapDP",
     validate_frictionless = function(directory = NULL, python = "python",
                                      script = NULL, write = TRUE,
                                      patch_profile = TRUE, summarize = TRUE) {
+      .ctdp_stop_if_webr("validate_frictionless()")
       directory <- directory %||% file.path(tempdir(),
         paste0("camtrapdp-validate-", as.integer(Sys.time())))
       # Locate the Python helper: explicit arg > user option > installed package
