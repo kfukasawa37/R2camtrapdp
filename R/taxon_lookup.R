@@ -1,0 +1,142 @@
+## Taxon look-up back ends used by R6_CamtrapDP$set_taxon().
+##
+## Both back ends return the same table (one row per input name):
+##   sciname.clean, taxonID (full URI or NA), taxonRank, kingdom, phylum,
+##   class, order, family, genus
+## so that set_taxon() produces identical output with either of them.
+
+#' Cache of GBIF species-match results (per name, per session)
+#' @keywords internal
+.ctdp_gbif_cache <- new.env(parent = emptyenv())
+
+#' URI prefix used for GBIF taxonIDs (same as taxadb's `format = "uri"`)
+#' @keywords internal
+.ctdp_gbif_uri <- "http://www.gbif.org/species/"
+
+#' Empty look-up result for a set of names
+#' @keywords internal
+.ctdp_taxon_empty <- function(names) {
+  na <- rep(NA_character_, length(names))
+  tibble::tibble(sciname.clean = names, taxonID = na, taxonRank = na,
+                 kingdom = na, phylum = na, class = na, order = na,
+                 family = na, genus = na)
+}
+
+#' Look up taxa in a local taxadb database
+#'
+#' Picks, for each name, the first row ordered by `taxonomicStatus`
+#' (`accepted` < `doubtful` < `synonym`), as in R2camtrapdp <= 2.1.0.
+#' @param names Cleaned scientific names (unique).
+#' @param taxonDB `"gbif"`, `"itis"` or `"ncbi"`.
+#' @keywords internal
+.ctdp_taxon_lookup_taxadb <- function(names, taxonDB) {
+  uritemplate <- sub("[0-9].*$", "", taxadb::get_ids("Homo sapiens", taxonDB, format = "uri"))
+  tab <- taxadb::filter_name(names, taxonDB) %>%
+    dplyr::group_by(scientificName) %>%
+    tidyr::nest() %>%
+    dplyr::mutate(data2 = purrr::map(data, ~dplyr::arrange(., .$taxonomicStatus)[1, ])) %>%
+    dplyr::select(-data) %>%
+    tidyr::unnest(cols = data2)
+  colnames(tab)[1] <- "sciname.clean"
+  tab <- tibble::tibble(sciname.clean = names) %>%
+    dplyr::left_join(tab, by = "sciname.clean")
+  # Unmatched names return NA from taxadb; keep taxonID as NA (avoid a bogus
+  # "<uri>NA") so the empty taxonID is omitted from the output.
+  raw <- tab$taxonID
+  out <- .ctdp_taxon_empty(names)
+  out$taxonID <- ifelse(is.na(raw), NA_character_,
+                        paste0(uritemplate, sub("^.*\\:", "", raw)))
+  for (f in c("taxonRank", "kingdom", "phylum", "class", "order", "family", "genus")) {
+    if (f %in% names(tab)) out[[f]] <- as.character(tab[[f]])
+  }
+  out
+}
+
+#' Match one name against the GBIF Backbone with the species-match API
+#'
+#' Calls `https://api.gbif.org/v1/species/match?verbose=true` (no API key
+#' needed) and keeps only candidates whose canonical name is **exactly** the
+#' requested name, preferring `ACCEPTED`, then `DOUBTFUL`, then synonyms, then
+#' the highest confidence. This mirrors the exact-name matching of taxadb, so
+#' ambiguous names (e.g. a genus name shared by several taxa) resolve the same
+#' way, and misspelt names are left unmatched instead of being silently
+#' corrected.
+#' @param name A cleaned scientific name.
+#' @return A list with `ok` (request succeeded), `row` (one-row tibble or
+#'   `NULL` when there is no exact match) and `suggestion` (canonical name of
+#'   the best fuzzy match, if any).
+#' @keywords internal
+.ctdp_gbif_match_one <- function(name) {
+  url <- paste0("https://api.gbif.org/v1/species/match?verbose=true&name=",
+                utils::URLencode(name, reserved = TRUE))
+  res <- tryCatch(.ctdp_fetch_text(url), error = function(e) list(status = NA_integer_))
+  if (!identical(as.integer(res$status), 200L)) {
+    return(list(ok = FALSE, row = NULL, suggestion = NULL))
+  }
+  js <- jsonlite::fromJSON(res$text, simplifyVector = FALSE)
+  cands <- c(list(js), js$alternatives %||% list())
+  exact <- Filter(function(x) {
+    identical(x$matchType, "EXACT") && !is.null(x$usageKey) &&
+      identical(tolower(x$canonicalName %||% ""), tolower(name))
+  }, cands)
+  suggestion <- NULL
+  if (identical(js$matchType, "FUZZY") && !is.null(js$canonicalName)) {
+    suggestion <- js$canonicalName
+  }
+  if (!length(exact)) return(list(ok = TRUE, row = NULL, suggestion = suggestion))
+  status_rank <- vapply(exact, function(x) {
+    switch(x$status %||% "", ACCEPTED = 1, DOUBTFUL = 2, 3)
+  }, numeric(1))
+  conf <- vapply(exact, function(x) as.numeric(x$confidence %||% 0), numeric(1))
+  best <- exact[[order(status_rank, -conf)[1]]]
+  g <- function(k) if (is.null(best[[k]])) NA_character_ else as.character(best[[k]])
+  row <- tibble::tibble(
+    sciname.clean = name,
+    taxonID = paste0(.ctdp_gbif_uri, best$usageKey),
+    taxonRank = tolower(g("rank")),
+    kingdom = g("kingdom"), phylum = g("phylum"), class = g("class"),
+    order = g("order"), family = g("family"), genus = g("genus"))
+  list(ok = TRUE, row = row, suggestion = NULL)
+}
+
+#' Look up taxa with the GBIF species-match API
+#'
+#' Sends one request per name, sequentially, with a short pause between
+#' requests (option `R2camtrapdp.gbif_pause`, seconds, default `0.2`) to keep
+#' the load on the GBIF servers low. Successful results are cached per name for
+#' the R session, so repeated calls of `set_taxon()` do not query GBIF again.
+#' @param names Cleaned scientific names (unique).
+#' @keywords internal
+.ctdp_taxon_lookup_gbif_api <- function(names) {
+  out <- .ctdp_taxon_empty(names)
+  pause <- getOption("R2camtrapdp.gbif_pause", 0.2)
+  failed <- character(0)
+  suggest <- character(0)
+  queried <- FALSE
+  for (i in seq_along(names)) {
+    nm <- names[i]
+    key <- tolower(nm)
+    hit <- .ctdp_gbif_cache[[key]]
+    if (is.null(hit)) {
+      if (queried && pause > 0) Sys.sleep(pause)
+      hit <- .ctdp_gbif_match_one(nm)
+      queried <- TRUE
+      if (isTRUE(hit$ok)) assign(key, hit, envir = .ctdp_gbif_cache)
+    }
+    if (!isTRUE(hit$ok)) { failed <- c(failed, nm); next }
+    if (!is.null(hit$suggestion)) suggest[nm] <- hit$suggestion
+    if (!is.null(hit$row)) out[i, names(hit$row)[-1]] <- hit$row[, -1]
+  }
+  if (length(failed)) {
+    warning(sprintf("set_taxon(): the GBIF API request failed for %d name(s) (check the internet connection); taxonID left empty: %s.",
+                    length(failed), paste(sprintf("'%s'", failed), collapse = ", ")),
+            call. = FALSE)
+  }
+  if (length(suggest)) {
+    warning(sprintf("set_taxon(): possible misspelling(s), not matched exactly in the GBIF Backbone: %s.",
+                    paste(sprintf("'%s' (did you mean '%s'?)", names(suggest), suggest),
+                          collapse = ", ")),
+            call. = FALSE)
+  }
+  out
+}

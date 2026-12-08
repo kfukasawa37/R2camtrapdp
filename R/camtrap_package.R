@@ -470,24 +470,37 @@ R6_CamtrapDP <- R6::R6Class("CamtrapDP",
 
     #' @description Sets taxonomic coverage from the observations. The Camtrap DP
     #'   `taxonomic` block requires a `taxonID` (e.g. a GBIF / IUCN identifier or
-    #'   URI), which is looked up with `taxadb`; `taxadb` is therefore a required
-    #'   dependency of the package (loaded with it, as in previous versions).
+    #'   URI). It is looked up either in a local `taxadb` database
+    #'   (`method = "taxadb"`) or online with the GBIF species-match API
+    #'   (`method = "gbif_api"`; no API key or registration needed). Both methods
+    #'   match the name exactly and prefer accepted names, so for the GBIF
+    #'   Backbone they give the same `taxonID` (`http://www.gbif.org/species/<key>`).
     #'   Names that cannot be matched get `taxonID = NA` (omitted from the output
     #'   rather than a bogus `<uri>NA`). A `warning()` is emitted for
     #'   `scientificName` values with unnecessary whitespace and for names with no
     #'   `taxonID` in the chosen database.
-    #' @param taxonDB Taxon database passed to taxadb: \code{"gbif"} (default),
-    #'   \code{"itis"} or \code{"ncbi"}.
+    #' @param taxonDB Taxon database: \code{"gbif"} (default), \code{"itis"} or
+    #'   \code{"ncbi"}. \code{method = "gbif_api"} supports \code{"gbif"} only.
+    #' @param method \code{"taxadb"} (local database, downloaded on first use) or
+    #'   \code{"gbif_api"} (one request per name to \url{https://api.gbif.org};
+    #'   results are cached for the session and requests are spaced by
+    #'   \code{getOption("R2camtrapdp.gbif_pause", 0.2)} seconds). The default
+    #'   \code{NULL} uses \code{"gbif_api"} under webR (where taxadb cannot run)
+    #'   and \code{"taxadb"} otherwise.
     #' @importFrom taxadb get_ids filter_name
     #' @importFrom stats na.omit
     #' @importFrom tidyr nest unnest
     #' @importFrom purrr map
-    set_taxon = function(taxonDB = "gbif") {
+    set_taxon = function(taxonDB = "gbif", method = NULL) {
       if (is.null(self$data$observations)) stop("'observations' should be registered.")
       if (!is.element(taxonDB, c("gbif", "itis", "ncbi"))) {
         stop("Only supports 'gbif','itis' and 'ncbi'.")
       }
-      uritemplate <- sub("[0-9].*$", "", taxadb::get_ids("Homo sapiens", taxonDB, format = "uri"))
+      if (is.null(method)) method <- if (.ctdp_is_webr()) "gbif_api" else "taxadb"
+      method <- match.arg(method, c("taxadb", "gbif_api"))
+      if (method == "gbif_api" && taxonDB != "gbif") {
+        stop("method = 'gbif_api' supports taxonDB = 'gbif' only.")
+      }
       sciname <- self$data$observations$scientificName
       unique.sciname <- unique(sciname) %>% stats::na.omit()
       unique.sciname <- unique.sciname[!(unique.sciname == " ")]
@@ -500,35 +513,31 @@ R6_CamtrapDP <- R6::R6Class("CamtrapDP",
       }
       ntaxa <- length(unique.sciname)
       unique.sciname.clean <- sub(" sp\\.$", "", unique.sciname)
-      taxonIDtable <- taxadb::filter_name(unique.sciname.clean, taxonDB) %>%
-        dplyr::group_by(scientificName) %>%
-        tidyr::nest() %>%
-        dplyr::mutate(data2 = purrr::map(data, ~dplyr::arrange(., .$taxonomicStatus)[1, ])) %>%
-        dplyr::select(-data) %>%
-        tidyr::unnest(cols = data2) %>%
-        dplyr::mutate(order = ifelse(is.na(order), " ", order)) %>%
-        dplyr::mutate(family = ifelse(is.na(family), " ", family)) %>%
-        dplyr::mutate(genus = ifelse(is.na(genus), " ", genus))
-      colnames(taxonIDtable)[1] <- "sciname.clean"
-      taxonIDtable <- tibble::tibble(sciname = unique.sciname, sciname.clean = unique.sciname.clean) %>%
-        dplyr::left_join(taxonIDtable, by = "sciname.clean")
-      # Unmatched names return NA from taxadb; keep taxonID as NA (avoid a bogus
-      # "<uri>NA") so the empty taxonID is omitted from the output.
-      raw_taxonID <- taxonIDtable$taxonID
-      taxonID <- ifelse(is.na(raw_taxonID), NA_character_,
-                        paste0(uritemplate, sub("^.*\\:", "", raw_taxonID)))
-      taxonIDjoin <- taxonIDtable %>% dplyr::bind_cols(id = taxonID)
+      lookup_names <- unique(unique.sciname.clean)
+      found <- if (method == "taxadb") {
+        .ctdp_taxon_lookup_taxadb(lookup_names, taxonDB)
+      } else {
+        .ctdp_taxon_lookup_gbif_api(lookup_names)
+      }
+      # As in previous versions, matched taxa without order/family/genus (e.g. a
+      # class) get " " rather than NA for these fields.
+      matched <- !is.na(found$taxonID)
+      for (f in c("order", "family", "genus")) {
+        found[[f]][matched & is.na(found[[f]])] <- " "
+      }
+      taxonIDjoin <- tibble::tibble(sciname = unique.sciname, sciname.clean = unique.sciname.clean) %>%
+        dplyr::left_join(found, by = "sciname.clean")
       # Warn about names that could not be resolved to a taxonID (left empty).
-      empty <- taxonIDjoin$sciname[is.na(taxonIDjoin$id) | !nzchar(taxonIDjoin$id)]
+      empty <- taxonIDjoin$sciname[is.na(taxonIDjoin$taxonID) | !nzchar(taxonIDjoin$taxonID)]
       if (length(empty)) {
         warning(sprintf("set_taxon(): no '%s' taxonID found for %d name(s); taxonID left empty: %s. Check the spelling / whitespace, or whether the name exists in '%s'.",
                         taxonDB, length(empty), paste(sprintf("'%s'", empty), collapse = ", "), taxonDB),
                 call. = FALSE)
       }
       self$taxonomic <- vector("list", ntaxa)
-      for (i in 1:ntaxa) {
+      for (i in seq_len(ntaxa)) {
         self$taxonomic[[i]] <- list()
-        self$taxonomic[[i]]$taxonID <- taxonIDjoin$id[i]
+        self$taxonomic[[i]]$taxonID <- taxonIDjoin$taxonID[i]
         self$taxonomic[[i]]$scientificName <- taxonIDjoin$sciname[i]
         self$taxonomic[[i]]$taxonRank <- taxonIDjoin$taxonRank[i]
         self$taxonomic[[i]]$kingdom <- taxonIDjoin$kingdom[i]

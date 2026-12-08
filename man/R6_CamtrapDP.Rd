@@ -580,22 +580,31 @@ organization).}
 \subsection{\code{CamtrapDP$set_taxon()}}{
   Sets taxonomic coverage from the observations. The Camtrap DP
 \code{taxonomic} block requires a \code{taxonID} (e.g. a GBIF / IUCN identifier or
-URI), which is looked up with \code{taxadb}; \code{taxadb} is therefore a required
-dependency of the package (loaded with it, as in previous versions).
+URI). It is looked up either in a local \code{taxadb} database
+(\code{method = "taxadb"}) or online with the GBIF species-match API
+(\code{method = "gbif_api"}; no API key or registration needed). Both methods
+match the name exactly and prefer accepted names, so for the GBIF
+Backbone they give the same \code{taxonID} (\verb{http://www.gbif.org/species/<key>}).
 Names that cannot be matched get \code{taxonID = NA} (omitted from the output
 rather than a bogus \verb{<uri>NA}). A \code{warning()} is emitted for
 \code{scientificName} values with unnecessary whitespace and for names with no
 \code{taxonID} in the chosen database.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{CamtrapDP$set_taxon(taxonDB = "gbif")}
+    \preformatted{CamtrapDP$set_taxon(taxonDB = "gbif", method = NULL)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
-      \item{\code{taxonDB}}{Taxon database passed to taxadb: \code{"gbif"} (default),
-\code{"itis"} or \code{"ncbi"}.}
+      \item{\code{taxonDB}}{Taxon database: \code{"gbif"} (default), \code{"itis"} or
+\code{"ncbi"}. \code{method = "gbif_api"} supports \code{"gbif"} only.}
+      \item{\code{method}}{\code{"taxadb"} (local database, downloaded on first use) or
+\code{"gbif_api"} (one request per name to \url{https://api.gbif.org};
+results are cached for the session and requests are spaced by
+\code{getOption("R2camtrapdp.gbif_pause", 0.2)} seconds). The default
+\code{NULL} uses \code{"gbif_api"} under webR (where taxadb cannot run)
+and \code{"taxadb"} otherwise.}
     }
     \if{html}{\out{</div>}}
   }

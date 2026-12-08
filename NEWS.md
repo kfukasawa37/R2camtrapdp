@@ -1,3 +1,11 @@
+# R2camtrapdp (development version)
+
+## New features
+
+* `set_taxon()` gains `method = "gbif_api"`, which looks up `taxonID`s with the GBIF species-match API instead of a local taxadb database. No API key or registration is needed, and no large database download. Names are matched exactly and accepted names are preferred, so the result is the same as with taxadb for the GBIF Backbone. Results are cached for the session, and requests are spaced by `getOption("R2camtrapdp.gbif_pause", 0.2)` seconds. Possible misspellings are reported with GBIF's suggested name.
+
+* The package now runs under webR (R in the browser). Schemas and profiles are downloaded through the browser there, and `set_taxon()` uses `method = "gbif_api"` by default, since taxadb cannot run under webR.
+
 # R2camtrapdp 2.1.0
 
 ## Breaking changes
