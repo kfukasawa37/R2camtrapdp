@@ -1,6 +1,11 @@
 # Workflow derived from https://github.com/marketplace/actions/open-journals-pdf-generator
 name: Draft PDF
-on: [push]
+on:
+    push:
+         paths:
+               - paper.md
+               - paper.bib
+               - .github/workflows/draft-pdf.yml [push]
 
 jobs:
   paper:
