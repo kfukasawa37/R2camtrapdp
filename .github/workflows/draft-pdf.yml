@@ -3,6 +3,7 @@ name: Draft PDF
 on:
     push:
          paths:
+               - paper/**
                - paper.md
                - paper.bib
                - .github/workflows/draft-pdf.yml
