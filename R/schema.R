@@ -282,12 +282,12 @@ TableSchema <- R6::R6Class("TableSchema",
       if (use_cache && file.exists(cache_file)) {
         return(jsonlite::fromJSON(cache_file, simplifyVector = FALSE))
       }
-      resp <- httr::GET(url)
-      if (httr::status_code(resp) != 200) {
-        stop(sprintf("Failed to download schema (HTTP %d): %s",
-                     httr::status_code(resp), url), call. = FALSE)
+      res <- .ctdp_fetch_text(url)
+      if (!identical(as.integer(res$status), 200L)) {
+        stop(sprintf("Failed to download schema (HTTP %s): %s", res$status, url),
+             call. = FALSE)
       }
-      txt <- httr::content(resp, as = "text", encoding = "UTF-8")
+      txt <- res$text
       if (use_cache) {
         if (!dir.exists(cache_dir)) dir.create(cache_dir, recursive = TRUE)
         writeLines(txt, cache_file, useBytes = TRUE)

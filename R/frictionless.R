@@ -80,9 +80,8 @@ NULL
   default <- "datapackage.json"
   if (is.null(profile) || !grepl("^https?://", profile)) return(default)
   txt <- tryCatch({
-    resp <- httr::GET(profile)
-    if (httr::status_code(resp) == 200)
-      httr::content(resp, as = "text", encoding = "UTF-8") else NULL
+    res <- .ctdp_fetch_text(profile)
+    if (identical(as.integer(res$status), 200L)) res$text else NULL
   }, error = function(e) NULL)
   if (is.null(txt) || !grepl("#$defs/", txt, fixed = TRUE)) return(default)
   fixed <- gsub("#$defs/", "#/$defs/", txt, fixed = TRUE)
