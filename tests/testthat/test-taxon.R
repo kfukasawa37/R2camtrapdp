@@ -18,7 +18,10 @@ fake_gbif <- function(url) {
        {"usageKey":4833743,"canonicalName":"Mustella","rank":"GENUS","status":"SYNONYM","confidence":73,"matchType":"FUZZY"}]}',
     "Morus" = '{"usageKey":2984545,"canonicalName":"Morus","rank":"GENUS","status":"ACCEPTED","confidence":97,"matchType":"EXACT","kingdom":"Plantae","family":"Moraceae","genus":"Morus","alternatives":[
        {"usageKey":2480962,"canonicalName":"Morus","rank":"GENUS","status":"ACCEPTED","confidence":96,"matchType":"EXACT","kingdom":"Animalia","phylum":"Chordata","class":"Aves","order":"Suliformes","family":"Sulidae","genus":"Morus"}]}',
-    "Vulpes vulpez" ='{"usageKey":5219243,"canonicalName":"Vulpes vulpes","rank":"SPECIES","status":"ACCEPTED","confidence":95,"matchType":"FUZZY"}',
+    "Corvus" = '{"usageKey":2482468,"canonicalName":"Corvus","rank":"GENUS","status":"ACCEPTED","confidence":92,"matchType":"HIGHERRANK","kingdom":"Animalia","phylum":"Chordata","class":"Aves","order":"Passeriformes","family":"Corvidae","genus":"Corvus","alternatives":[
+       {"usageKey":11478882,"canonicalName":"Corvus","rank":"SPECIES","status":"ACCEPTED","confidence":92,"matchType":"EXACT","kingdom":"Animalia","phylum":"Chordata","class":"Aves","order":"Passeriformes","family":"Corvidae","genus":"Corvus"},
+       {"usageKey":10978860,"canonicalName":"Corvus","rank":"SPECIES","status":"SYNONYM","confidence":92,"matchType":"EXACT","kingdom":"Animalia"}]}',
+    "Vulpes vulpez" = '{"usageKey":5219243,"canonicalName":"Vulpes vulpes","rank":"SPECIES","status":"ACCEPTED","confidence":95,"matchType":"FUZZY"}',
     "Nonexistus name" = '{"confidence":100,"matchType":"NONE"}')
   if (is.null(body)) return(list(status = 500L, text = NULL))
   list(status = 200L, text = body)
@@ -56,6 +59,18 @@ test_that("gbif_api: Animalia is preferred for names shared with plants", {
   dp$set_taxon(method = "gbif_api")
   expect_equal(dp$taxonomic[[1]]$taxonID, "http://www.gbif.org/species/2480962")
   expect_equal(dp$taxonomic[[1]]$family, "Sulidae")
+})
+
+test_that("gbif_api: a genus name gives the genus, not a placeholder species", {
+  rm(list = ls(R2camtrapdp:::.ctdp_gbif_cache), envir = R2camtrapdp:::.ctdp_gbif_cache)
+  local_mocked_bindings(.ctdp_fetch_text = fake_gbif)
+  old <- options(R2camtrapdp.gbif_pause = 0); on.exit(options(old), add = TRUE)
+  dp <- taxon_dp(c("Corvus", "Corvus sp."))
+  dp$set_taxon(method = "gbif_api")
+  for (tx in dp$taxonomic) {
+    expect_equal(tx$taxonID, "http://www.gbif.org/species/2482468")
+    expect_equal(tx$taxonRank, "genus")
+  }
 })
 
 test_that("gbif_api: failed requests warn and are not cached", {

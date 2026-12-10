@@ -17,7 +17,10 @@ the best fuzzy match, if any).
 \description{
 Calls \verb{https://api.gbif.org/v1/species/match?verbose=true} (no API key
 needed) and keeps only candidates whose canonical name is \strong{exactly} the
-requested name, preferring taxa of the kingdom Animalia (camera traps and
+requested name (also when GBIF answers with \code{matchType} \code{HIGHERRANK}, as it
+does for genus names), preferring a rank that fits the number of words in
+the name (so that a genus name gives the genus, not a placeholder species
+record such as "Corvus spec"), then taxa of the kingdom Animalia (camera traps and
 sound recorders record animals: e.g. \code{Morus} is the gannets, not the
 mulberries), then \code{ACCEPTED}, then \code{DOUBTFUL}, then synonyms, then the
 highest confidence. This mirrors the exact-name matching of taxadb, and

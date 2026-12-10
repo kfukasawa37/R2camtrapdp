@@ -56,7 +56,10 @@
 #'
 #' Calls `https://api.gbif.org/v1/species/match?verbose=true` (no API key
 #' needed) and keeps only candidates whose canonical name is **exactly** the
-#' requested name, preferring taxa of the kingdom Animalia (camera traps and
+#' requested name (also when GBIF answers with `matchType` `HIGHERRANK`, as it
+#' does for genus names), preferring a rank that fits the number of words in
+#' the name (so that a genus name gives the genus, not a placeholder species
+#' record such as "Corvus spec"), then taxa of the kingdom Animalia (camera traps and
 #' sound recorders record animals: e.g. `Morus` is the gannets, not the
 #' mulberries), then `ACCEPTED`, then `DOUBTFUL`, then synonyms, then the
 #' highest confidence. This mirrors the exact-name matching of taxadb, and
@@ -75,8 +78,13 @@
   }
   js <- jsonlite::fromJSON(res$text, simplifyVector = FALSE)
   cands <- c(list(js), js$alternatives %||% list())
+  # A genus name comes back as matchType HIGHERRANK, while the EXACT
+  # alternatives can be placeholder records of rank SPECIES (e.g. "Corvus
+  # spec" for Corvus). So HIGHERRANK counts when the canonical name is the
+  # requested name itself, and a rank that fits the number of words is
+  # preferred (one word: genus or higher; two: species; three: below species).
   exact <- Filter(function(x) {
-    identical(x$matchType, "EXACT") && !is.null(x$usageKey) &&
+    (x$matchType %||% "") %in% c("EXACT", "HIGHERRANK") && !is.null(x$usageKey) &&
       identical(tolower(x$canonicalName %||% ""), tolower(name))
   }, cands)
   suggestion <- NULL
@@ -89,7 +97,13 @@
   }, numeric(1))
   conf <- vapply(exact, function(x) as.numeric(x$confidence %||% 0), numeric(1))
   animal <- vapply(exact, function(x) identical(x$kingdom, "Animalia"), logical(1))
-  best <- exact[[order(!animal, status_rank, -conf)[1]]]
+  words <- length(strsplit(name, " ", fixed = TRUE)[[1]])
+  infra <- c("SPECIES", "SUBSPECIES", "VARIETY", "FORM")
+  fits <- vapply(exact, function(x) {
+    r <- x$rank %||% ""
+    if (words == 1) !(r %in% infra) else if (words == 2) r == "SPECIES" else r %in% infra[-1]
+  }, logical(1))
+  best <- exact[[order(!fits, !animal, status_rank, -conf)[1]]]
   g <- function(k) if (is.null(best[[k]])) NA_character_ else as.character(best[[k]])
   row <- tibble::tibble(
     sciname.clean = name,
