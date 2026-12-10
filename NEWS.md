@@ -1,5 +1,9 @@
 # R2camtrapdp (development version)
 
+## Bug fixes
+
+* `set_st()` now writes the spatial coverage in GeoJSON order: positions are `[longitude, latitude]` and `bbox` is `[west, south, east, north]` (RFC 7946), as Camtrap DP requires. Before, latitude and longitude were swapped. Schema validation (including Frictionless) did not catch this, because the GeoJSON schema checks only that positions are arrays of numbers.
+
 ## New features
 
 * `set_taxon()` gains `method = "gbif_api"`, which looks up `taxonID`s with the GBIF species-match API instead of a local taxadb database. No API key or registration is needed, and no large database download. Names are matched exactly and accepted names are preferred, so the result is the same as with taxadb for the GBIF Backbone. A name shared by an animal and a plant (e.g. *Morus*) resolves to the animal, and a genus name resolves to the genus even where GBIF also holds a placeholder species record of the same name (e.g. *Corvus*). Results are cached for the session, and requests are spaced by `getOption("R2camtrapdp.gbif_pause", 0.2)` seconds. Possible misspellings are reported with GBIF's suggested name.

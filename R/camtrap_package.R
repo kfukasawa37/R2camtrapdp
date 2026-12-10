@@ -453,16 +453,20 @@ R6_CamtrapDP <- R6::R6Class("CamtrapDP",
     },
 
     #' @description Sets spatial and temporal coverage from the deployments.
+    #'   The spatial coverage is a GeoJSON polygon around the deployments.
+    #'   As GeoJSON requires (RFC 7946), positions are `[longitude, latitude]`
+    #'   and `bbox` is `[west, south, east, north]`; the ring runs
+    #'   counterclockwise.
     set_st = function() {
       if (is.null(self$data$deployments)) stop("'deployments' should be registered.")
       lat <- as.numeric(self$data$deployments$latitude)
       long <- as.numeric(self$data$deployments$longitude)
       lat.range <- range(lat, na.rm = TRUE)
       long.range <- range(long, na.rm = TRUE)
-      bbox <- c(lat.range[1], long.range[1], lat.range[2], long.range[2])
+      bbox <- c(long.range[1], lat.range[1], long.range[2], lat.range[2])
       coordinates <- array(NA, dim = c(1, 5, 2))
-      coordinates[1, , 1] <- lat.range[c(1, 2, 2, 1, 1)]
-      coordinates[1, , 2] <- long.range[c(1, 1, 2, 2, 1)]
+      coordinates[1, , 1] <- long.range[c(1, 2, 2, 1, 1)]
+      coordinates[1, , 2] <- lat.range[c(1, 1, 2, 2, 1)]
       self$spatial <- list(type = "Polygon", bbox = bbox, coordinates = coordinates)
       self$temporal$start <- min(self$data$deployments$deploymentStart)
       self$temporal$end <- max(self$data$deployments$deploymentEnd)
