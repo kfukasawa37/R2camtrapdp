@@ -17,10 +17,10 @@ the best fuzzy match, if any).
 \description{
 Calls \verb{https://api.gbif.org/v1/species/match?verbose=true} (no API key
 needed) and keeps only candidates whose canonical name is \strong{exactly} the
-requested name, preferring \code{ACCEPTED}, then \code{DOUBTFUL}, then synonyms, then
-the highest confidence. This mirrors the exact-name matching of taxadb, so
-ambiguous names (e.g. a genus name shared by several taxa) resolve the same
-way, and misspelt names are left unmatched instead of being silently
-corrected.
+requested name, preferring taxa of the kingdom Animalia (camera traps and
+sound recorders record animals: e.g. \code{Morus} is the gannets, not the
+mulberries), then \code{ACCEPTED}, then \code{DOUBTFUL}, then synonyms, then the
+highest confidence. This mirrors the exact-name matching of taxadb, and
+misspelt names are left unmatched instead of being silently corrected.
 }
 \keyword{internal}

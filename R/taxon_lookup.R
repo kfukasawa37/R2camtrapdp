@@ -56,11 +56,11 @@
 #'
 #' Calls `https://api.gbif.org/v1/species/match?verbose=true` (no API key
 #' needed) and keeps only candidates whose canonical name is **exactly** the
-#' requested name, preferring `ACCEPTED`, then `DOUBTFUL`, then synonyms, then
-#' the highest confidence. This mirrors the exact-name matching of taxadb, so
-#' ambiguous names (e.g. a genus name shared by several taxa) resolve the same
-#' way, and misspelt names are left unmatched instead of being silently
-#' corrected.
+#' requested name, preferring taxa of the kingdom Animalia (camera traps and
+#' sound recorders record animals: e.g. `Morus` is the gannets, not the
+#' mulberries), then `ACCEPTED`, then `DOUBTFUL`, then synonyms, then the
+#' highest confidence. This mirrors the exact-name matching of taxadb, and
+#' misspelt names are left unmatched instead of being silently corrected.
 #' @param name A cleaned scientific name.
 #' @return A list with `ok` (request succeeded), `row` (one-row tibble or
 #'   `NULL` when there is no exact match) and `suggestion` (canonical name of
@@ -88,7 +88,8 @@
     switch(x$status %||% "", ACCEPTED = 1, DOUBTFUL = 2, 3)
   }, numeric(1))
   conf <- vapply(exact, function(x) as.numeric(x$confidence %||% 0), numeric(1))
-  best <- exact[[order(status_rank, -conf)[1]]]
+  animal <- vapply(exact, function(x) identical(x$kingdom, "Animalia"), logical(1))
+  best <- exact[[order(!animal, status_rank, -conf)[1]]]
   g <- function(k) if (is.null(best[[k]])) NA_character_ else as.character(best[[k]])
   row <- tibble::tibble(
     sciname.clean = name,

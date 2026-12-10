@@ -16,7 +16,9 @@ fake_gbif <- function(url) {
        {"usageKey":7884037,"acceptedUsageKey":5218900,"canonicalName":"Mustela","rank":"GENUS","status":"SYNONYM","confidence":92,"matchType":"EXACT","kingdom":"Animalia"},
        {"usageKey":2433922,"canonicalName":"Mustela","rank":"GENUS","status":"ACCEPTED","confidence":92,"matchType":"EXACT","kingdom":"Animalia","phylum":"Chordata","class":"Mammalia","order":"Carnivora","family":"Mustelidae","genus":"Mustela"},
        {"usageKey":4833743,"canonicalName":"Mustella","rank":"GENUS","status":"SYNONYM","confidence":73,"matchType":"FUZZY"}]}',
-    "Vulpes vulpez" = '{"usageKey":5219243,"canonicalName":"Vulpes vulpes","rank":"SPECIES","status":"ACCEPTED","confidence":95,"matchType":"FUZZY"}',
+    "Morus" = '{"usageKey":2984545,"canonicalName":"Morus","rank":"GENUS","status":"ACCEPTED","confidence":97,"matchType":"EXACT","kingdom":"Plantae","family":"Moraceae","genus":"Morus","alternatives":[
+       {"usageKey":2480962,"canonicalName":"Morus","rank":"GENUS","status":"ACCEPTED","confidence":96,"matchType":"EXACT","kingdom":"Animalia","phylum":"Chordata","class":"Aves","order":"Suliformes","family":"Sulidae","genus":"Morus"}]}',
+    "Vulpes vulpez" ='{"usageKey":5219243,"canonicalName":"Vulpes vulpes","rank":"SPECIES","status":"ACCEPTED","confidence":95,"matchType":"FUZZY"}',
     "Nonexistus name" = '{"confidence":100,"matchType":"NONE"}')
   if (is.null(body)) return(list(status = 500L, text = NULL))
   list(status = 200L, text = body)
@@ -44,6 +46,16 @@ test_that("gbif_api: exact matches, accepted preferred, misspellings left empty"
   expect_equal(tx[[3]]$family, "Mustelidae")
   expect_true(any(grepl("did you mean 'Vulpes vulpes'", w, fixed = TRUE)))
   expect_true(any(grepl("taxonID left empty", w, fixed = TRUE)))
+})
+
+test_that("gbif_api: Animalia is preferred for names shared with plants", {
+  rm(list = ls(R2camtrapdp:::.ctdp_gbif_cache), envir = R2camtrapdp:::.ctdp_gbif_cache)
+  local_mocked_bindings(.ctdp_fetch_text = fake_gbif)
+  old <- options(R2camtrapdp.gbif_pause = 0); on.exit(options(old), add = TRUE)
+  dp <- taxon_dp("Morus")
+  dp$set_taxon(method = "gbif_api")
+  expect_equal(dp$taxonomic[[1]]$taxonID, "http://www.gbif.org/species/2480962")
+  expect_equal(dp$taxonomic[[1]]$family, "Sulidae")
 })
 
 test_that("gbif_api: failed requests warn and are not cached", {
