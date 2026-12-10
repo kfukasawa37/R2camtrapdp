@@ -1,3 +1,9 @@
+# R2camtrapdp (development version)
+
+## Bug fixes
+
+* `set_st()` now writes the spatial coverage in GeoJSON order: positions are `[longitude, latitude]` and `bbox` is `[west, south, east, north]` (RFC 7946), as Camtrap DP requires. Before, latitude and longitude were swapped. Schema validation (including Frictionless) did not catch this, because the GeoJSON schema checks only that positions are arrays of numbers.
+
 # R2camtrapdp 2.1.0
 
 ## Breaking changes
