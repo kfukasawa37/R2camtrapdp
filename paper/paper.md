@@ -142,15 +142,15 @@ the Frictionless validation. For backward compatibility, the convenience
 constructors of earlier releases (`create_deployments()`, `create_media()`,
 `create_observations()`) and the method names of `R6_CamtrapDP` were kept
 unchanged; new functionality was added only as new functions, methods and
-arguments, so existing user scripts continue to run. Packages generated for all supported Camtrap DP releases (1.0, 1.0.1 and 1.0.2) and for both the camera-trap and bioacoustics schema variants were verified with the Frictionless validator during development. Since release 2.1.0, the package includes an automated testthat suite that rebuilds and validates example packages for each supported version and variant.
+arguments, so existing user scripts continue to run. Since release 2.1.0, the package includes an automated testthat suite that rebuilds and validates example packages for each supported version and variant.
 
 # Research impact statement
 
 Camtrap DP, an open standard for the FAIR exchange and archiving of camera-trap data, is increasingly adopted: it is exported by data-management platforms such as Agouti and Trapper, recommended by GBIF for publishing camera-trap data [@Reyserhove2023], and already used to distribute published datasets [e.g. @Fukasawa2025]. As adoption spreads, more and more studies will need to convert existing project data into the standard, creating a growing demand for tools that support data conversion, validation, and publication workflows.
 
-`R2camtrapdp` provides a practical workflow for researchers and data managers who need to convert heterogeneous camera-trap and acoustic datasets into Camtrap DP. By automating schema-driven table construction, validation, taxonomic resolution, and package generation, the package reduces the effort required to prepare Camtrap DP datasets for publication and reuse. The package has been developed to support camera-trap and acoustic-monitoring projects adopting the Camtrap DP standard. The package is available on CRAN, where it passes checks on all
+`R2camtrapdp` provides a practical workflow for researchers and data managers who need to convert heterogeneous camera-trap and acoustic datasets into Camtrap DP. By automating schema-driven table construction, validation, taxonomic resolution, and package generation, the package reduces the effort required to prepare Camtrap DP datasets for publication and reuse. The package is available on CRAN, where it passes checks on all
 supported platforms, and ships example datasets and vignettes (in English and
-Japanese) for both camera-trap and acoustic workflows. These features lower the barrier to publishing monitoring datasets within the Camtrap DP ecosystem. The package has already been used to prepare the Camtrap DP dataset associated with the Snapshot Japan 2024 project. The resulting dataset paper is currently under review.
+Japanese) for both camera-trap and acoustic workflows. The package has already been used to prepare the Camtrap DP dataset associated with the Snapshot Japan 2024 project. The resulting dataset paper is currently under review.
 
 # Availability and documentation
 
