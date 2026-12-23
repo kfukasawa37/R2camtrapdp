@@ -25,19 +25,29 @@ import(lubridate)
 import(magrittr)
 import(tibble)
 importFrom(dplyr,distinct)
-importFrom(httr,GET)
-importFrom(httr,content)
-importFrom(httr,status_code)
-importFrom(jsonlite,fromJSON)
-importFrom(jsonlite,toJSON)
+importFrom(httr,
+  GET,
+  content,
+  status_code
+)
+importFrom(jsonlite,
+  fromJSON,
+  toJSON
+)
 importFrom(lubridate,as_datetime)
 importFrom(magrittr,"%>%")
 importFrom(purrr,map)
 importFrom(readr,write_csv)
 importFrom(stats,na.omit)
-importFrom(taxadb,filter_name)
-importFrom(taxadb,get_ids)
-importFrom(tibble,as_tibble)
-importFrom(tibble,tibble)
-importFrom(tidyr,nest)
-importFrom(tidyr,unnest)
+importFrom(taxadb,
+  filter_name,
+  get_ids
+)
+importFrom(tibble,
+  as_tibble,
+  tibble
+)
+importFrom(tidyr,
+  nest,
+  unnest
+)

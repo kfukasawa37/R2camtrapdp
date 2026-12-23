@@ -567,10 +567,10 @@ organization).}
 \if{latex}{\out{\hypertarget{method-CamtrapDP-set_st}{}}}
 \subsection{\code{CamtrapDP$set_st()}}{
   Sets spatial and temporal coverage from the deployments.
-  The spatial coverage is a GeoJSON polygon around the deployments.
-  As GeoJSON requires (RFC 7946), positions are \verb{[longitude, latitude]}
-  and \code{bbox} is \verb{[west, south, east, north]}; the ring runs
-  counterclockwise.
+The spatial coverage is a GeoJSON polygon around the deployments.
+As GeoJSON requires (RFC 7946), positions are \verb{[longitude, latitude]}
+and \code{bbox} is \verb{[west, south, east, north]}; the ring runs
+counterclockwise.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{CamtrapDP$set_st()}

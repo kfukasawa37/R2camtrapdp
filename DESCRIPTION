@@ -36,7 +36,7 @@ Suggests:
 VignetteBuilder: knitr
 Depends: 
     R (>= 3.5.0)
-Config/roxygen2/version: 8.0.0
+Config/roxygen2/version: 8.1.2
 SystemRequirements: Python (>= 3.8) with the 'frictionless' package
     (optional; only for validate_frictionless())
 Config/testthat/edition: 3
