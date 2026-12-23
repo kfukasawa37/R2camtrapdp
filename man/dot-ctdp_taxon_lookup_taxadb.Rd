@@ -12,7 +12,9 @@
 \item{taxonDB}{\code{"gbif"}, \code{"itis"} or \code{"ncbi"}.}
 }
 \description{
-Picks, for each name, the first row ordered by \code{taxonomicStatus}
+Picks, for each name, the first row with taxa of the kingdom Animalia first
+(camera traps and sound recorders record animals; e.g. Morus is both a
+genus of gannets and of mulberries), then ordered by \code{taxonomicStatus}
 (\code{accepted} < \code{doubtful} < \code{synonym}), as in R2camtrapdp <= 2.1.0.
 }
 \keyword{internal}

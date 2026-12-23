@@ -22,9 +22,26 @@
                  family = na, genus = na)
 }
 
+#' Pick the preferred taxadb row for one name
+#'
+#' Animalia first (when taxadb returns a `kingdom` column), then
+#' `taxonomicStatus`.
+#' @param rows The taxadb rows for one scientific name.
+#' @keywords internal
+.ctdp_taxadb_pick <- function(rows) {
+  not_animal <- if ("kingdom" %in% names(rows)) {
+    !(rows$kingdom %in% "Animalia")
+  } else {
+    rep(FALSE, nrow(rows))
+  }
+  rows[order(not_animal, rows$taxonomicStatus), , drop = FALSE][1, ]
+}
+
 #' Look up taxa in a local taxadb database
 #'
-#' Picks, for each name, the first row ordered by `taxonomicStatus`
+#' Picks, for each name, the first row with taxa of the kingdom Animalia first
+#' (camera traps and sound recorders record animals; e.g. Morus is both a
+#' genus of gannets and of mulberries), then ordered by `taxonomicStatus`
 #' (`accepted` < `doubtful` < `synonym`), as in R2camtrapdp <= 2.1.0.
 #' @param names Cleaned scientific names (unique).
 #' @param taxonDB `"gbif"`, `"itis"` or `"ncbi"`.
@@ -34,7 +51,7 @@
   tab <- taxadb::filter_name(names, taxonDB) %>%
     dplyr::group_by(scientificName) %>%
     tidyr::nest() %>%
-    dplyr::mutate(data2 = purrr::map(data, ~dplyr::arrange(., .$taxonomicStatus)[1, ])) %>%
+    dplyr::mutate(data2 = purrr::map(data, .ctdp_taxadb_pick)) %>%
     dplyr::select(-data) %>%
     tidyr::unnest(cols = data2)
   colnames(tab)[1] <- "sciname.clean"

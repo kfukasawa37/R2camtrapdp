@@ -587,8 +587,10 @@ organization).}
 URI). It is looked up either in a local \code{taxadb} database
 (\code{method = "taxadb"}) or online with the GBIF species-match API
 (\code{method = "gbif_api"}; no API key or registration needed). Both methods
-match the name exactly and prefer accepted names, so for the GBIF
-Backbone they give the same \code{taxonID} (\verb{http://www.gbif.org/species/<key>}).
+match the name exactly, prefer the kingdom Animalia for names shared
+with plants or other kingdoms (e.g. Morus), and prefer accepted names,
+so for the GBIF Backbone they give the same \code{taxonID}
+(\verb{http://www.gbif.org/species/<key>}).
 Names that cannot be matched get \code{taxonID = NA} (omitted from the output
 rather than a bogus \verb{<uri>NA}). A \code{warning()} is emitted for
 \code{scientificName} values with unnecessary whitespace and for names with no

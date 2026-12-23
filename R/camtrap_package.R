@@ -477,8 +477,10 @@ R6_CamtrapDP <- R6::R6Class("CamtrapDP",
     #'   URI). It is looked up either in a local `taxadb` database
     #'   (`method = "taxadb"`) or online with the GBIF species-match API
     #'   (`method = "gbif_api"`; no API key or registration needed). Both methods
-    #'   match the name exactly and prefer accepted names, so for the GBIF
-    #'   Backbone they give the same `taxonID` (`http://www.gbif.org/species/<key>`).
+    #'   match the name exactly, prefer the kingdom Animalia for names shared
+    #'   with plants or other kingdoms (e.g. Morus), and prefer accepted names,
+    #'   so for the GBIF Backbone they give the same `taxonID`
+    #'   (`http://www.gbif.org/species/<key>`).
     #'   Names that cannot be matched get `taxonID = NA` (omitted from the output
     #'   rather than a bogus `<uri>NA`). A `warning()` is emitted for
     #'   `scientificName` values with unnecessary whitespace and for names with no

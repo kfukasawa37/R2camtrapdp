@@ -98,3 +98,33 @@ test_that("gbif_api works against the real GBIF API", {
   ids <- vapply(dp$taxonomic, `[[`, character(1), "taxonID")
   expect_equal(ids, paste0("http://www.gbif.org/species/", c(2433875, 2433922, 212)))
 })
+
+## set_taxon(method = "taxadb"): the preferred row, with taxadb mocked (no
+## database download).
+
+test_that("taxadb: Animalia first, then taxonomic status", {
+  rows <- data.frame(scientificName = "Morus",
+                     taxonID = c("GBIF:2984545", "GBIF:9999999", "GBIF:2480962"),
+                     taxonomicStatus = c("accepted", "synonym", "accepted"),
+                     kingdom = c("Plantae", "Animalia", "Animalia"))
+  expect_equal(R2camtrapdp:::.ctdp_taxadb_pick(rows)$taxonID, "GBIF:2480962")
+  # without a kingdom column, taxonomic status alone decides (as before)
+  expect_equal(R2camtrapdp:::.ctdp_taxadb_pick(rows[, -4])$taxonID, "GBIF:2984545")
+})
+
+test_that("taxadb: set_taxon() resolves a name shared with a plant to the animal", {
+  local_mocked_bindings(
+    get_ids = function(names, provider, format) "http://www.gbif.org/species/2436436",
+    filter_name = function(names, provider) {
+      data.frame(scientificName = c("Morus", "Morus", "Felis catus"),
+                 taxonID = c("GBIF:2984545", "GBIF:2480962", "GBIF:2435035"),
+                 taxonRank = c("genus", "genus", "species"),
+                 taxonomicStatus = "accepted",
+                 kingdom = c("Plantae", "Animalia", "Animalia"))
+    },
+    .package = "taxadb")
+  dp <- taxon_dp(c("Morus", "Felis catus"))
+  dp$set_taxon(method = "taxadb")
+  ids <- vapply(dp$taxonomic, `[[`, character(1), "taxonID")
+  expect_equal(ids, paste0("http://www.gbif.org/species/", c(2480962, 2435035)))
+})
