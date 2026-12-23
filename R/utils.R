@@ -157,6 +157,50 @@ NULL
   sprintf("%010.0f", h)
 }
 
+#' Is R running in webR (R compiled to WebAssembly, e.g. in a browser)?
+#' @keywords internal
+.ctdp_is_webr <- function() {
+  grepl("emscripten", R.version$platform, fixed = TRUE)
+}
+
+#' Stop with a clear message when a feature needs Python (not under webR)
+#' @param what Name of the calling function, for the message.
+#' @keywords internal
+.ctdp_stop_if_webr <- function(what) {
+  if (.ctdp_is_webr()) {
+    stop(sprintf(paste0("%s needs Python 'frictionless', which is not available under webR ",
+                        "(R in the browser). Use validate() for the R-side checks, or run ",
+                        "the Frictionless validation with R2camtrapdp in a desktop R session."), what),
+         call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+#' Download a URL as UTF-8 text
+#'
+#' Uses `httr` in regular R. In webR, `httr`/`curl` cannot reach the network,
+#' so the download goes through base R's `url()` connection, which webR routes
+#' through the browser.
+#' @param url The URL to download.
+#' @return A list with `status` (HTTP status code; `NA` when webR could not
+#'   download the URL) and `text` (the body, or `NULL` on failure).
+#' @keywords internal
+.ctdp_fetch_text <- function(url) {
+  if (.ctdp_is_webr()) {
+    txt <- tryCatch({
+      con <- url(url, encoding = "UTF-8")
+      on.exit(close(con))
+      paste(readLines(con, warn = FALSE), collapse = "\n")
+    }, error = function(e) NULL)
+    return(list(status = if (is.null(txt)) NA_integer_ else 200L, text = txt))
+  }
+  ua <- sprintf("R2camtrapdp/%s (+https://github.com/kfukasawa37/R2camtrapdp)",
+                as.character(utils::packageVersion("R2camtrapdp")))
+  resp <- httr::GET(url, httr::user_agent(ua))
+  list(status = httr::status_code(resp),
+       text = httr::content(resp, as = "text", encoding = "UTF-8"))
+}
+
 #' Substitute the `<version>` placeholder in a URL template
 #' @param template A URL containing `<version>`.
 #' @param version The Camtrap DP version string.

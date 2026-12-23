@@ -1,0 +1,11 @@
+bibentry(
+  bibtype = "Manual",
+  title   = "{R2camtrapdp}: Convert Camera Trap Dataset to 'Camtrap DP'",
+  author  = c(person("Kana", "Terayama"), person("Keita", "Fukasawa")),
+  year    = "2026",
+  note    = sprintf("R package version %s", meta$Version),
+  url     = "https://github.com/kfukasawa37/R2camtrapdp",
+  textVersion = paste0(
+    "Terayama K, Fukasawa K (2026) R2camtrapdp: Convert Camera Trap Dataset to 'Camtrap DP'. ",
+    "R package version ", meta$Version, ". https://github.com/kfukasawa37/R2camtrapdp")
+)

@@ -7,4 +7,6 @@
 ^cran-comments\.md$
 ^\.github$
 ^CRAN-SUBMISSION$
+^\.positai$
+^\.claude$
 ^paper$
